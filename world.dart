@@ -3,9 +3,10 @@ import 'dart:async';
 ///0 = enemy
 ///1 = tower
 class World {
-  World(this.w, this.h, this.world, void Function() callback) {
+  World(this.w, this.h, this.world, void Function(List<List<List<int>>> lasers) callback) {
     Timer.periodic(Duration(seconds: 1), (Timer timer) {
       List<List<int>> toRemove = [];
+      List<List<List<int>>> lasers = [];
       List<List<int>> enemiesToAdd = [];
       for (MapEntry<List<int>, int> entry in world.entries) {
         if (entry.value == 1) {
@@ -14,9 +15,16 @@ class World {
               .firstWhere((element) => possible.any((element2) =>
                   element2[0] == element[0] &&
                   element2[1] == element[1] &&
-                  world[element] == 0), orElse: () => null);
+                  world[element] == 0 &&
+                  !toRemove.contains(element)
+              ), orElse: () => null);
          //print(working);
-         if(working != null) toRemove.add(working);
+         if(working != null) {
+           toRemove.add(working); 
+           lasers.add([entry.key, working]);
+         } else {
+           print("No enemy to shoot at");
+         }
         } else if (entry.value == 0 && !toRemove.contains(entry.key)) {
           toRemove.add(entry.key);
           enemiesToAdd.add([(entry.key[0]+1) % w, entry.key[1]]);
@@ -24,11 +32,11 @@ class World {
       }
       for(List<int> thing in toRemove) world.remove(thing);
       for(List<int> thing in enemiesToAdd) world[thing] = 0;
-      callback();
+      callback(lasers);
     });
   }
   void addTower(List<int> at) {
-    bool valid = true;
+    bool valid = towerBudget > 0;
     for (List<int> key in world.keys) {
       if (key[0] == at[0] && key[1] == at[1]) {
         valid = false;
@@ -36,9 +44,10 @@ class World {
     }
     if (valid) {
       world[at] = 1;
+      towerBudget--;
     }
   }
-
+  int towerBudget = 2;
   final int w;
   final int h;
   final Map<List<int>, int> world;

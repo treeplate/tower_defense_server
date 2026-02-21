@@ -19,25 +19,31 @@ Future<void> test() async {
     Map<Socket, int> sockets = {};
     ServerSocket server =
         await ServerSocket.bind(InternetAddress.anyIPv4, 9000);
-    void Function() callback;
+    void Function(List<List<List<int>>>) callback;
     print("Creating world...");
     World world = World(
       5,
       5,
       {
-        [1, 1]: 0,
+        [0, 0]: 0,
+        [0, 1]: 0,
+        [0, 2]: 0,
+        [0, 3]: 0,
+        [0, 4]: 0,
       },
-      () => callback()
+      (List<List<List<int>>> x) => callback(x)
     );
     print("Created world.");
-    callback =       () {
+    callback =       (List<List<List<int>>> lasers) {
         for(Socket client in sockets.keys) {
-                    client.add([world.w, world.h] +
+             List<int> data = [world.w, world.h] +
               world.world.entries
                   .map((MapEntry<List<int>, int> item) =>
-                      item.key + [item.value])
+                      [0] + item.key + [item.value])
                   .fold<List<int>>(
-                      [], (List<int> prev, List<int> next) => prev + next));
+                      [], (List<int> prev, List<int> next) => prev + next) + lasers.expand((x) => [1] + x.expand((y) => y).toList()).toList();
+
+                    client.add([0, 0, 0, 0, 0, 0, 0, data.length] + data);
 
         }
       };
@@ -49,24 +55,11 @@ Future<void> test() async {
       socketN++;
       sockets[socket] = socketN;
       print("[${sockets[socket]}] Listening:");
-      for (Socket client in sockets.keys) {
-        client.add([world.w, world.h] +
-            world.world.entries
-                .map((MapEntry<List<int>, int> item) => item.key + [item.value])
-                .fold<List<int>>(
-                    [], (List<int> prev, List<int> next) => prev + next));
-      }
+      callback([]);
       socket.listen((List<int> message) {
         print("[${sockets[socket]}] Got message ${message}");
-        world.addTower(message);
-        for (Socket client in sockets.keys) {
-          client.add([world.w, world.h] +
-              world.world.entries
-                  .map((MapEntry<List<int>, int> item) =>
-                      item.key + [item.value])
-                  .fold<List<int>>(
-                      [], (List<int> prev, List<int> next) => prev + next));
-        }
+          world.addTower(message);
+        callback([]);
         print("[${sockets[socket]}] Sent message");
       }, onError: (Object e, StackTrace st) {
         print("[${sockets[socket]}] error, $e stack: $st");
@@ -85,3 +78,4 @@ Future<void> test() async {
     print("eerror: $e, stack trace: $st");
   }
 }
+
